@@ -14,41 +14,30 @@ FONTES_XMLTV = [
 
 TZ_BR = timezone(timedelta(hours=-3))
 
-CIDADES = {
-    "SAO PAULO": "SP",
-    "S O PAULO": "SP",
-    "CAMPINAS": "SP",
-    "RIO DE JANEIRO": "RJ",
-    "BELO HORIZONTE": "MG",
-    "BRASILIA": "DF",
-    "CURITIBA": "PR",
-    "PORTO ALEGRE": "RS",
-    "SALVADOR": "BA",
-    "RECIFE": "PE",
-    "FORTALEZA": "CE",
-    "RIO BRANCO": "AC",
-    "MACEIO": "AL",
-    "MACAPA": "AP",
-    "MANAUS": "AM",
-    "VITORIA": "ES",
-    "GOIANIA": "GO",
-    "SAO LUIS": "MA",
-    "CUIABA": "MT",
-    "CAMPO GRANDE": "MS",
-    "BELEM": "PA",
-    "JOAO PESSOA": "PB",
-    "TERESINA": "PI",
-    "NATAL": "RN",
-    "PORTO VELHO": "RO",
-    "BOA VISTA": "RR",
-    "FLORIANOPOLIS": "SC",
-    "ARACAJU": "SE",
-    "PALMAS": "TO",
-}
+LOCALIDADES = (
+    "ACRE", "ALAGOAS", "AMAPA", "AMAZONAS", "BAHIA", "CEARA",
+    "DISTRITO FEDERAL", "ESPIRITO SANTO", "GOIAS", "MARANHAO",
+    "MATO GROSSO", "MATO GROSSO DO SUL", "MINAS GERAIS", "PARA",
+    "PARAIBA", "PARANA", "PERNAMBUCO", "PIAUI", "RIO DE JANEIRO",
+    "RIO GRANDE DO NORTE", "RIO GRANDE DO SUL", "RONDONIA", "RORAIMA",
+    "SANTA CATARINA", "SAO PAULO", "S O PAULO", "S PAULO", "SERGIPE",
+    "TOCANTINS", "CAMPINAS", "BELO HORIZONTE", "BRASILIA", "CURITIBA",
+    "PORTO ALEGRE", "SALVADOR", "RECIFE", "FORTALEZA", "RIO BRANCO",
+    "MACEIO", "MACAPA", "MANAUS", "VITORIA", "GOIANIA", "SAO LUIS",
+    "CUIABA", "CAMPO GRANDE", "BELEM", "JOAO PESSOA", "TERESINA",
+    "NATAL", "PORTO VELHO", "BOA VISTA", "FLORIANOPOLIS", "ARACAJU",
+    "PALMAS",
+)
 
 SIGLAS = (
     "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|"
     "PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
+)
+
+PREFIXO_LOCAL = re.compile(
+    r"^(?:" + "|".join(re.escape(nome) for nome in sorted(
+        LOCALIDADES, key=len, reverse=True
+    )) + r"|" + SIGLAS + r")\s+"
 )
 
 
@@ -61,7 +50,6 @@ def parse_epg_time(raw):
         return None
 
     y, mo, d, h, mi, s, off = m.groups()
-
     if off:
         sign = 1 if off[0] == "+" else -1
         oh, om = int(off[1:3]), int(off[3:5])
@@ -77,59 +65,28 @@ def norm_name(name):
     s = re.sub(r"\.(br|tv|hd|sd|fhd|4k)$", "", name.strip(), flags=re.I)
     s = unicodedata.normalize("NFKD", s)
     s = "".join(c for c in s if not unicodedata.combining(c))
-    s = re.sub(r"[^a-zA-Z0-9\s]", " ", s)
-    s = s.upper()
+    s = re.sub(r"[^a-zA-Z0-9\s]", " ", s).upper()
     s = re.sub(r"\b(FHD|UHD|4K|HD|SD|H265|HEVC|BR|PT|ALT|BACKUP)\b", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
 
-    regiao = ""
-
-    for cidade, estado in CIDADES.items():
-        padrao = r"^" + re.escape(cidade) + r"(?:\s+" + estado + r"\b)?\s+(.+)$"
-        m = re.match(padrao, s)
-        if m:
-            regiao = estado
-            s = m.group(1).strip()
+    while True:
+        limpo = PREFIXO_LOCAL.sub("", s, count=1).strip()
+        if limpo == s:
             break
+        s = limpo
 
-    if not regiao:
-        m = re.match(r"^(" + SIGLAS + r")\s+(.+)$", s)
-        if m:
-            regiao = m.group(1)
-            s = m.group(2).strip()
-
-    sufixo = re.search(r"\s+(?:SAO PAULO|S O PAULO|SP)$", s)
-    while sufixo:
-        s = s[:sufixo.start()].strip()
-        if not regiao:
-            regiao = "SP"
-        sufixo = re.search(r"\s+(?:SAO PAULO|S O PAULO|SP)$", s)
-
-    rede = re.match(
-        r"^((?:TV\s+)?(?:GLOBO|SBT|RECORD|BAND|CULTURA)(?:\s+TV)?|REDE\s*TV)"
-        r"(?:\s+(" + SIGLAS + r"))?$",
-        s
-    )
-
-    if rede:
-        nome_rede = rede.group(1)
-        estado_rede = rede.group(2) or regiao
-        if estado_rede:
-            return nome_rede + " " + estado_rede
-        return nome_rede
-
-    return s
+    return re.sub(r"\s+MG$", " MINAS GERAIS", s)
 
 
 def main():
     agora = datetime.now(TZ_BR)
     limite_passado = agora - timedelta(hours=3)
     limite_futuro = agora + timedelta(hours=48)
-    canais_map = {}
     grade = {}
 
     for url in FONTES_XMLTV:
         try:
+            canais_map = {}
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 raw_bytes = resp.read()
@@ -156,7 +113,6 @@ def main():
                 dt_stop = parse_epg_time(prog.get("stop", ""))
                 if not dt_start or not dt_stop:
                     continue
-
                 if dt_stop < limite_passado or dt_start > limite_futuro:
                     continue
 
@@ -172,23 +128,22 @@ def main():
                     "s": int(dt_start.timestamp()),
                     "e": int(dt_stop.timestamp())
                 }
-
                 if not any(x["s"] == item["s"] and x["t"] == item["t"] for x in lista):
                     lista.append(item)
 
-        except Exception as e:
+        except (OSError, EOFError, ValueError, ET.ParseError) as e:
             print(f"Aviso ao baixar {url}: {e}")
 
     for k in grade:
         grade[k].sort(key=lambda x: x["s"])
         grade[k] = grade[k][:30]
 
-    if len(grade) > 0:
-        with open("guia_br.json", "w", encoding="utf-8") as f:
-            json.dump(grade, f, ensure_ascii=False, separators=(",", ":"))
-        print(f"guia_br.json atualizado com {len(grade)} canais em {agora.isoformat()}")
-    else:
-        print("Nenhum canal baixado; mantendo guia_br.json anterior.")
+    if not grade:
+        raise RuntimeError("Nenhum canal baixado; mantendo guia_br.json anterior.")
+
+    with open("guia_br.json", "w", encoding="utf-8") as f:
+        json.dump(grade, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"guia_br.json atualizado com {len(grade)} canais em {agora.isoformat()}")
 
 
 if __name__ == "__main__":
