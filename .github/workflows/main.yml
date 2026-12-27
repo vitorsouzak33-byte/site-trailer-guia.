@@ -1,0 +1,33 @@
+name: Atualizar Guia EPG Brasil Diariamente
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar-guia:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Gerar novo guia_br.json atualizado
+        run: python gerar_guia.py
+
+      - name: Salvar guia_br.json atualizado no repositorio
+        run: |
+          git config user.name "Atualizador Automatico Guia"
+          git config user.email "bot@https://github.com"
+          git add guia_br.json
+          git diff --staged --quiet || git commit -m "Atualizacao automatica guia_br.json"
+          git push
+
