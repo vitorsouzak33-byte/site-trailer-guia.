@@ -43,9 +43,9 @@ def main():
     for url in FONTES_XMLTV:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=60) as resp:
                 raw_bytes = resp.read()
-            if url.endswith(".gz"):
+            if url.endswith(".gz") or raw_bytes[:2] == b"\x1f\x8b":
                 raw_bytes = gzip.decompress(raw_bytes)
             root = ET.fromstring(raw_bytes)
 
@@ -75,32 +75,26 @@ def main():
 
                 lista = grade.setdefault(chave, [])
                 item = {
-                    "title": titulo,
-                    "desc": desc,
-                    "start": dt_start.isoformat(),
-                    "stop": dt_stop.isoformat(),
-                    "start_ts": int(dt_start.timestamp()),
-                    "stop_ts": int(dt_stop.timestamp())
+                    "t": titulo,
+                    "d": desc,
+                    "s": int(dt_start.timestamp()),
+                    "e": int(dt_stop.timestamp())
                 }
-                if not any(x["start_ts"] == item["start_ts"] and x["title"] == item["title"] for x in lista):
+                if not any(x["s"] == item["s"] and x["t"] == item["t"] for x in lista):
                     lista.append(item)
         except Exception as e:
             print(f"Aviso ao baixar {url}: {e}")
 
     for k in grade:
-        grade[k].sort(key=lambda x: x["start_ts"])
+        grade[k].sort(key=lambda x: x["s"])
         grade[k] = grade[k][:30]
 
-    saida = {
-        "updated_at": agora.isoformat(),
-        "timezone": "-03:00",
-        "total_channels": len(grade),
-        "channels": grade
-    }
-
-    with open("guia_br.json", "w", encoding="utf-8") as f:
-        json.dump(saida, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"guia_br.json atualizado com {len(grade)} canais em {agora.isoformat()}")
+    if len(grade) > 0:
+        with open("guia_br.json", "w", encoding="utf-8") as f:
+            json.dump(grade, f, ensure_ascii=False, separators=(",", ":"))
+        print(f"guia_br.json atualizado com {len(grade)} canais em {agora.isoformat()}")
+    else:
+        print("Nenhum canal baixado; mantendo guia_br.json anterior.")
 
 if __name__ == "__main__":
     main()
