@@ -6,9 +6,9 @@ import re
 from datetime import datetime, timezone, timedelta
 
 FONTES_XMLTV = [
-    "https://epgshare01.online/epgshare01/epg_ripper_BR1.xml.gz"
-    "https://open-epg.com/files/brazil1.xml.gz"
-    "https://open-epg.com/files/brazil2.xml.gz"
+    "https://epgshare01.online/epgshare01/epg_ripper_BR1.xml.gz",
+    "https://open-epg.com/files/brazil1.xml.gz",
+    "https://open-epg.com/files/brazil2.xml.gz",
 ]
 
 TZ_BR = timezone(timedelta(hours=-3))
