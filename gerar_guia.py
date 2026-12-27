@@ -28,7 +28,9 @@ def parse_epg_time(raw):
     return dt.astimezone(TZ_BR)
 
 def norm_name(name):
-    s = re.sub(r"\.(br|tv|hd|sd|fhd|4k)$", "", name.strip(), flags=re.I)
+    s = name.strip()
+    s = re.sub(r"^S[ÃA]O\s+PAULO\s*[-–:]?\s*(SP)?\s*[-–:]?\s*", "", s, flags=re.I)
+    s = re.sub(r"\.(br|tv|hd|sd|fhd|4k)$", "", s, flags=re.I)
     s = re.sub(r"\b(FHD|UHD|4K|HD|SD|H265|HEVC|BR|PT|ALT|BACKUP)\b", "", s, flags=re.I)
     s = re.sub(r"[^a-zA-Z0-9\s]", " ", s)
     return re.sub(r"\s+", " ", s).strip().upper()
