@@ -28,12 +28,12 @@ def parse_epg_time(raw):
     return dt.astimezone(TZ_BR)
 
 def norm_name(name):
-    s = name.strip()
-    s = re.sub(r"^S[ÃA]O\s+PAULO\s*[-–:]?\s*(SP)?\s*[-–:]?\s*", "", s, flags=re.I)
-    s = re.sub(r"\.(br|tv|hd|sd|fhd|4k)$", "", s, flags=re.I)
-    s = re.sub(r"\b(FHD|UHD|4K|HD|SD|H265|HEVC|BR|PT|ALT|BACKUP)\b", "", s, flags=re.I)
-    s = re.sub(r"[^a-zA-Z0-9\s]", " ", s)
-    return re.sub(r"\s+", " ", s).strip().upper()
+    s = re.sub(r"[^a-zA-Z0-9\s]", " ", name.strip())
+    s = re.sub(r"\s+", " ", s).strip().upper()
+    s = re.sub(r"^(S\s*O\s+PAULO|SAO\s+PAULO|RIO\s+DE\s+JANEIRO|BRASILIA|BELO\s+HORIZONTE|CURITIBA|PORTO\s+ALEGRE|SALVADOR|RECIFE|FORTALEZA)\s+(SP|RJ|DF|MG|PR|RS|BA|PE|CE)?\s*", "", s)
+    s = re.sub(r"\b(FHD|UHD|4K|HD|SD|H265|HEVC|BR|PT|ALT|BACKUP)\b", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
 
 def main():
     agora = datetime.now(TZ_BR)
