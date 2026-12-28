@@ -7,9 +7,9 @@ import unicodedata
 from datetime import datetime, timezone, timedelta
 
 FONTES_XMLTV = [
-    "https://epgshare01.online/epgshare01/epg_ripper_BR1.xml.gz",
-    "https://open-epg.com/files/brazil1.xml.gz",
-    "https://open-epg.com/files/brazil2.xml.gz",
+    "https://epgshare01.online",
+    "https://open-epg.com",
+    "https://open-epg.com",
 ]
 
 TZ_BR = timezone(timedelta(hours=-3))
@@ -34,10 +34,16 @@ SIGLAS = (
     "PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"
 )
 
+LOCAIS_ORDENADOS = "|".join(
+    re.escape(nome) for nome in sorted(LOCALIDADES, key=len, reverse=True)
+)
+
 PREFIXO_LOCAL = re.compile(
-    r"^(?:" + "|".join(re.escape(nome) for nome in sorted(
-        LOCALIDADES, key=len, reverse=True
-    )) + r"|" + SIGLAS + r")\s+"
+    r"^(?:" + LOCAIS_ORDENADOS + r"|" + SIGLAS + r")\s+"
+)
+
+SUFIXO_LOCAL = re.compile(
+    r"\s+(?:" + LOCAIS_ORDENADOS + r"|" + SIGLAS + r")$"
 )
 
 
@@ -72,6 +78,12 @@ def norm_name(name):
     while True:
         limpo = PREFIXO_LOCAL.sub("", s, count=1).strip()
         if limpo == s:
+            break
+        s = limpo
+
+    while True:
+        limpo = SUFIXO_LOCAL.sub("", s, count=1).strip()
+        if limpo == s or not limpo:
             break
         s = limpo
 
@@ -136,7 +148,7 @@ def main():
 
     for k in grade:
         grade[k].sort(key=lambda x: x["s"])
-        grade[k] = grade[k][:30]
+        grade[k] = grade[k][:150]
 
     if not grade:
         raise RuntimeError("Nenhum canal baixado; mantendo guia_br.json anterior.")
