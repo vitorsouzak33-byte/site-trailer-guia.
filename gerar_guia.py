@@ -7,9 +7,7 @@ import unicodedata
 from datetime import datetime, timezone, timedelta
 
 FONTES_XMLTV = [
-    "https://epgshare01.online",
-    "https://open-epg.com",
-    "https://open-epg.com",
+    "https://epgshare01.online/epgshare01/epg_ripper_BR1.xml.gz",
 ]
 
 TZ_BR = timezone(timedelta(hours=-3))
@@ -56,6 +54,7 @@ def parse_epg_time(raw):
         return None
 
     y, mo, d, h, mi, s, off = m.groups()
+
     if off:
         sign = 1 if off[0] == "+" else -1
         oh, om = int(off[1:3]), int(off[3:5])
@@ -99,7 +98,11 @@ def main():
     for url in FONTES_XMLTV:
         try:
             canais_map = {}
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0"}
+            )
+
             with urllib.request.urlopen(req, timeout=60) as resp:
                 raw_bytes = resp.read()
 
@@ -112,24 +115,29 @@ def main():
                 cid = ch.get("id", "")
                 disp = ch.findtext("display-name") or cid
                 chave = norm_name(disp)
+
                 if cid and chave:
                     canais_map[cid] = chave
 
             for prog in root.findall("programme"):
                 cid = prog.get("channel", "")
                 chave = canais_map.get(cid) or norm_name(cid)
+
                 if not chave:
                     continue
 
                 dt_start = parse_epg_time(prog.get("start", ""))
                 dt_stop = parse_epg_time(prog.get("stop", ""))
+
                 if not dt_start or not dt_stop:
                     continue
+
                 if dt_stop < limite_passado or dt_start > limite_futuro:
                     continue
 
                 titulo = (prog.findtext("title") or "").strip()
                 desc = (prog.findtext("desc") or "").strip()
+
                 if not titulo:
                     continue
 
@@ -140,7 +148,11 @@ def main():
                     "s": int(dt_start.timestamp()),
                     "e": int(dt_stop.timestamp())
                 }
-                if not any(x["s"] == item["s"] and x["t"] == item["t"] for x in lista):
+
+                if not any(
+                    x["s"] == item["s"] and x["t"] == item["t"]
+                    for x in lista
+                ):
                     lista.append(item)
 
         except (OSError, EOFError, ValueError, ET.ParseError) as e:
@@ -151,11 +163,17 @@ def main():
         grade[k] = grade[k][:150]
 
     if not grade:
-        raise RuntimeError("Nenhum canal baixado; mantendo guia_br.json anterior.")
+        raise RuntimeError(
+            "Nenhum canal baixado; mantendo guia_br.json anterior."
+        )
 
     with open("guia_br.json", "w", encoding="utf-8") as f:
         json.dump(grade, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"guia_br.json atualizado com {len(grade)} canais em {agora.isoformat()}")
+
+    print(
+        f"guia_br.json atualizado com {len(grade)} canais "
+        f"em {agora.isoformat()}"
+    )
 
 
 if __name__ == "__main__":
