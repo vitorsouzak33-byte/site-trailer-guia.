@@ -7,7 +7,7 @@ import unicodedata
 from datetime import datetime, timezone, timedelta
 
 FONTES_XMLTV = [
-    "https://epgshare01.online",
+    "https://epgshare01.online" + "/epgshare01/epg_ripper_BR1.xml.gz",
 ]
 
 TZ_BR = timezone(timedelta(hours=-3))
@@ -44,10 +44,15 @@ SUFIXO_LOCAL = re.compile(
     r"\s+(?:" + LOCAIS_ORDENADOS + r"|" + SIGLAS + r")$"
 )
 
-CANAIS_COM_NUMERO = (
-    "ESPN", "SPORTV", "HBO", "PREMIERE", "HISTORY", "BANDSPORTS",
-    "NOS", "ELEVEN", "DAZN", "COMBATE", "CAZE", "TNT SPORTS"
-)
+CANAIS_SINAL_DUPLICADO = {
+    "TELECINE PIPOCA", "TELECINE ACTION", "TELECINE PREMIUM",
+    "TELECINE FUN", "TELECINE TOUCH", "TELECINE CULT",
+    "GLOBO", "SBT", "RECORD", "BAND", "REDETV", "CULTURA",
+    "CARTOON NETWORK", "CARTOON", "DISCOVERY KIDS", "GLOOB",
+    "MEGAPIX", "WARNER", "WARNER CHANNEL", "TNT", "SPACE",
+    "AXN", "SONY", "FX", "MULTISHOW", "GNT", "GLOBONEWS", "CNN BRASIL",
+    "DISCOVERY CHANNEL", "DISCOVERY", "ANIMAL PLANET", "TLC", "ID"
+}
 
 
 def parse_epg_time(raw):
@@ -94,10 +99,8 @@ def norm_name(name):
     s = re.sub(r"\s+MG$", " MINAS GERAIS", s)
 
     m_num = re.match(r"^(.+?)\s+([2-9])$", s)
-    if m_num:
-        base = m_num.group(1).strip()
-        if not any(base == c or base.startswith(c + " ") for c in CANAIS_COM_NUMERO):
-            s = base
+    if m_num and m_num.group(1).strip() in CANAIS_SINAL_DUPLICADO:
+        s = m_num.group(1).strip()
 
     return s
 
