@@ -76,6 +76,44 @@ def parse_epg_time(raw):
     return dt.astimezone(TZ_BR)
 
 
+def extract_episode_label(prog, titulo, desc):
+    if re.search(r"\b(?:T|S)\d+\s*E\d+\b|\bTemp\.?\s*\d+", titulo, re.I):
+        return ""
+
+    for ep_el in prog.findall("episode-num"):
+        sys_attr = (ep_el.get("system") or "").lower()
+        val = (ep_el.text or "").strip()
+        if not val:
+            continue
+
+        if sys_attr == "xmltv_ns":
+            parts = val.split(".")
+            s_part = parts[0].split("/")[0].strip() if len(parts) > 0 else ""
+            e_part = parts[1].split("/")[0].strip() if len(parts) > 1 else ""
+            if s_part.isdigit() and e_part.isdigit():
+                return f"T{int(s_part) + 1} E{int(e_part) + 1}"
+            if e_part.isdigit():
+                return f"E{int(e_part) + 1}"
+
+        m_on = re.search(r"(?:S|T)\s*(\d+)\s*E\s*(\d+)", val, re.I)
+        if m_on:
+            return f"T{int(m_on.group(1))} E{int(m_on.group(2))}"
+
+        m_x = re.search(r"^(\d+)\s*[xX]\s*(\d+)$", val)
+        if m_x:
+            return f"T{int(m_x.group(1))} E{int(m_x.group(2))}"
+
+    m_desc = re.search(
+        r"(?:Temp(?:orada)?\.?\s*(\d+))[\s,\-–/]+(?:Ep(?:is[oó]dio)?\.?\s*(\d+))",
+        desc,
+        re.I
+    )
+    if m_desc:
+        return f"T{int(m_desc.group(1))} E{int(m_desc.group(2))}"
+
+    return ""
+
+
 def norm_name(name):
     s = re.sub(r"\.(br|tv|hd|sd|fhd|4k)$", "", name.strip(), flags=re.I)
     s = unicodedata.normalize("NFKD", s)
@@ -152,10 +190,18 @@ def main():
                     continue
 
                 titulo = (prog.findtext("title") or "").strip()
+                subtitulo = (prog.findtext("sub-title") or "").strip()
                 desc = (prog.findtext("desc") or "").strip()
 
                 if not titulo:
                     continue
+
+                ep_label = extract_episode_label(prog, titulo, desc)
+                if ep_label:
+                    titulo = f"{titulo} ({ep_label})"
+
+                if subtitulo and subtitulo.lower() not in titulo.lower() and not desc.startswith(subtitulo):
+                    desc = f"{subtitulo} - {desc}".strip(" -")
 
                 lista = grade.setdefault(chave, [])
                 item = {
