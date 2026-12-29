@@ -141,12 +141,17 @@ def compactar(nome):
     return nome.replace(" ", "")
 
 
+def chave_titulo(titulo):
+    return re.sub(r"\s*\((?:T\d+ )?E\d+\)$", "", titulo).casefold()
+
+
 def main():
     agora = datetime.now(TZ_BR)
     limite_passado = agora - timedelta(hours=3)
     limite_futuro = agora + timedelta(hours=48)
     em_dia = int((agora + timedelta(hours=6)).timestamp())
     escolhidos = {}
+    imagens = {}  # título -> imagem, para grades de fontes sem <icon>
 
     for url in FONTES_XMLTV:
         try:
@@ -211,6 +216,12 @@ def main():
                     "e": int(dt_stop.timestamp())
                 }
 
+                icone = prog.find("icon")
+                imagem = (icone.get("src") or "").strip() if icone is not None else ""
+                if imagem.startswith("http"):
+                    item["i"] = imagem
+                    imagens.setdefault(chave_titulo(titulo), imagem)
+
                 if not any(
                     x["s"] == item["s"] and x["t"] == item["t"]
                     for x in lista
@@ -270,6 +281,10 @@ def main():
     for k in grade:
         grade[k].sort(key=lambda x: x["s"])
         grade[k] = grade[k][:150]
+        for item in grade[k]:
+            imagem = imagens.get(chave_titulo(item["t"]))
+            if "i" not in item and imagem:
+                item["i"] = imagem
 
     with open("guia_br.json", "w", encoding="utf-8") as f:
         json.dump(grade, f, ensure_ascii=False, separators=(",", ":"))
